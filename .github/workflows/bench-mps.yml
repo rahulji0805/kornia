@@ -1,0 +1,41 @@
+name: MPS comparison
+on:
+  push:
+    branches: [bench/mps]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {kind: nms, head: f040edc4ebbe663233be335e73da4e9c4f6db3b1, base: 699394a, test: tests/geometry/test_bbox.py}
+          - {kind: masks, head: 1fce6646f88a9bdd209a30dd926e973d0a3fd835, base: "0532487", test: tests/geometry/test_boxes.py}
+    name: ${{ matrix.kind }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: bench}
+      - uses: actions/checkout@v4
+        with: {path: kornia, ref: "${{ matrix.head }}", fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Install
+        run: pip install -q torch==2.16.0 numpy pytest -e kornia
+      - name: Compare
+        working-directory: kornia
+        shell: bash
+        run: |
+          set -o pipefail
+          sysctl -n machdep.cpu.brand_string | tee -a "$GITHUB_STEP_SUMMARY"
+          python ../bench/bench_mps.py ${{ matrix.kind }} ${{ matrix.base }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tests on MPS
+        if: always()
+        working-directory: kornia
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -q -p no:cacheprovider ${{ matrix.test }} --device=mps --dtype=float32 --xfail-known-failures | tee test.log
+          { echo; echo "Tests: $(tail -n 1 test.log)"; } >> "$GITHUB_STEP_SUMMARY"
