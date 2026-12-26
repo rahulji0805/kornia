@@ -928,6 +928,19 @@ class TestConventionTriangulation(BaseTester):
                 else:
                     self.assert_close(rec, rec_baseline, atol=self_tol, rtol=0.0)
 
+    @pytest.mark.applies_to(dtypes=("float32", "float64"), reason="precision test against a float64 reference")
+    @pytest.mark.parametrize("scale1, scale2", [(1.0, 100.0), (-0.01, 1.0), (0.1, -10.0)])
+    @pytest.mark.parametrize("solver", SOLVERS)
+    def test_convention_triangulate_projection_matrix_scale(self, solver, scale1, scale2, device, dtype):
+        # A projection matrix is defined up to a nonzero scale. With noise, the scale must not change how much each
+        # view weighs, so the points stay at the reference of the K [R | t] matrices.
+        K1, K2, R1, R2, C1, C2, x1, x2, X_ref = self._shifted_scaled_noisy_fixture(device, dtype)
+        P1 = scale1 * (K1 @ torch.cat([R1, -R1 @ C1], dim=-1)).unsqueeze(0)
+        P2 = scale2 * (K2 @ torch.cat([R2, -R2 @ C2], dim=-1)).unsqueeze(0)
+        out = epi.triangulate_points(P1, P2, x1.unsqueeze(0), x2.unsqueeze(0), solver=solver).squeeze(0)
+        tol = 1e-3 if dtype == torch.float32 else 1e-6 if solver == "cofactor" else 1e-10
+        self.assert_close(out, X_ref, atol=tol, rtol=0.0)
+
     @pytest.mark.applies_to(dtypes=("float32", "float64"), reason="noisy view-swap invariance across shift and scale")
     @pytest.mark.parametrize("solver", SOLVERS)
     def test_convention_triangulate_noisy_view_swap_symmetry(self, solver, device, dtype):

@@ -116,6 +116,16 @@ def _midpoint_frame(P1: torch.Tensor, P2: torch.Tensor, eps: float) -> tuple[tor
     return c, s
 
 
+def _unit_depth_row(P: torch.Tensor) -> torch.Tensor:
+    """Divide ``P`` ``(*, 3, 4)`` by the norm of ``P[2, :3]``, so that ``P[2] @ X`` is the depth up to sign.
+
+    The scale of a projection matrix is arbitrary, but it multiplies the DLT rows of its view, so without this the view
+    with the larger matrix would outweigh the other. An affine camera has no depth row and keeps its scale.
+    """
+    norm = P[..., 2:3, :3].norm(dim=-1, keepdim=True)
+    return P / torch.where(norm > 0, norm, torch.ones_like(norm))
+
+
 def triangulate_points(
     P1: torch.Tensor,
     P2: torch.Tensor,
@@ -141,7 +151,9 @@ def triangulate_points(
         - Internally centers the world frame at the camera-centre midpoint ``0.5 * (C1 + C2)`` and scales by the
           baseline ``||C2 - C1||`` in working precision (``float64`` on CPU/CUDA, ``float32`` on MPS) before
           solving, keeping noisy and noise-free reconstructions consistent across world translations, unit changes,
-          and view swaps ``(P1, P2, points1, points2) <-> (P2, P1, points2, points1)``. Cameras with singular left
+          and view swaps ``(P1, P2, points1, points2) <-> (P2, P1, points2, points1)``. Each camera is also divided by
+          the norm of ``P[2, :3]``, so multiplying ``P1`` or ``P2`` by a nonzero constant does not change the points
+          and the two views weigh the same. Cameras with singular left
           :math:`3 \times 3` blocks or zero/roundoff-level baselines keep the input world frame (so derivatives with
           respect to the camera matrices across an exact zero baseline are not smooth).
         - Cheirality and baseline are not checked: a point behind a camera is returned with negative depth, and with
@@ -239,6 +251,7 @@ def _triangulate_points(
     # Translate to the camera midpoint and scale by the baseline in c_mid.dtype before casting back to P's dtype
     # (or float32 for half inputs) so large -M @ C offsets cancel cleanly before constructing DLT rows.
     P1_w, P2_w = torch.broadcast_tensors(P1.to(c_mid.dtype), P2.to(c_mid.dtype))
+    P1_w, P2_w = _unit_depth_row(P1_w), _unit_depth_row(P2_w)
     P1_loc = torch.cat([P1_w[..., :3], (P1_w[..., :3] @ c_mid + P1_w[..., 3:]) / s_base], dim=-1).to(
         torch.float32 if p1_dtype in half_dtypes else p1_dtype
     )
