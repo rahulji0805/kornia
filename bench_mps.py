@@ -83,6 +83,21 @@ def clustered(n):
     return torch.cat([x1y1, x2y2], 1).to(DEVICE), torch.rand(n, generator=gen).to(DEVICE)
 
 
+def one_object(n):
+    """All boxes overlap, so the highest-scored one suppresses the rest."""
+    torch.manual_seed(12)
+    xy = torch.rand(n, 2) * 4
+    return torch.cat([xy, xy + 32], -1).to(DEVICE), torch.rand(n).to(DEVICE)
+
+
+def grouped(objects, n):
+    """All candidates of an object score higher than those of the next object."""
+    gen = torch.Generator().manual_seed(n)
+    index = torch.arange(objects).repeat_interleave(n // objects)
+    xy = torch.rand(len(index), 2, generator=gen) * 4 + 100 * torch.stack([index % 10, index // 10], -1)
+    return torch.cat([xy, xy + 32], -1).to(DEVICE), (torch.rand(len(index), generator=gen) - 2 * index).to(DEVICE)
+
+
 def random_boxes(n, size):
     gen = torch.Generator().manual_seed(n)
     extent = torch.tensor(size, dtype=torch.float32)
@@ -97,8 +112,15 @@ def nms():
     print("|---|---|---|---|---|---|---|")
     cases = [("spread", n, s) for n, s in ((0, 150), (1, 150), (10, 150), (100, 150), (750, 150), (2000, 300))]
     cases += [("clustered", n, None) for n in (100, 1000, 8732, 25200, 100000)]
+    cases += [("one object", n, None) for n in (32, 1000)]
+    cases += [("grouped scores", 1000, objects) for objects in (2, 10, 40)]
     for kind, n, size in cases:
-        boxes, scores = spread(n, size) if kind == "spread" else clustered(n)
+        boxes, scores = {
+            "spread": lambda: spread(n, size),
+            "clustered": lambda: clustered(n),
+            "one object": lambda: one_object(n),
+            "grouped scores": lambda: grouped(size, n),
+        }[kind]()
 
         def f_old(boxes=boxes, scores=scores):
             return old(boxes, scores, 0.5)
