@@ -1,4 +1,4 @@
-"""Compare a branch with its base on MPS: python bench_mps.py nms|masks BASE, from the kornia checkout."""
+"""Compare a branch with its base on MPS: python bench_mps.py nms|masks BASE [DEVICE], from the kornia checkout."""
 
 import statistics
 import subprocess
@@ -31,6 +31,8 @@ def load_old(name):
 def sync():
     if DEVICE == "mps":
         torch.mps.synchronize()
+    elif DEVICE == "cuda":
+        torch.cuda.synchronize()
 
 
 def time_ms(fn):
@@ -56,6 +58,12 @@ def compare(old, new):
 
 def driver_mb(fn):
     """Growth of the memory that Metal gives to PyTorch, from an empty cache. torch.mps has no peak counter."""
+    if DEVICE == "cuda":  # CUDA has a peak counter
+        sync()
+        torch.cuda.reset_peak_memory_stats()
+        start = torch.cuda.memory_allocated()
+        fn()
+        return f"{(torch.cuda.max_memory_allocated() - start) / 2**20:.1f}"
     if DEVICE != "mps":
         return "-"
     sync()
@@ -108,7 +116,8 @@ def random_boxes(n, size):
 
 def nms():
     old = load_old("bbox").nms
-    print("| Boxes | Kept | Before → after (ms) | Speedup | Runs | Same indices | Driver memory growth, before → after (MB) |")
+    memory = "Peak memory" if DEVICE == "cuda" else "Driver memory growth"
+    print(f"| Boxes | Kept | Before → after (ms) | Speedup | Runs | Same indices | {memory} (MB), before → after |")
     print("|---|---|---|---|---|---|---|")
     cases = [("spread", n, s) for n, s in ((0, 150), (1, 150), (10, 150), (100, 150), (750, 150), (2000, 300))]
     cases += [("clustered", n, None) for n in (100, 1000, 8732, 25200, 100000)]
