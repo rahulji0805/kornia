@@ -38,3 +38,14 @@ jobs:
           set -o pipefail
           python -m pytest -q -p no:cacheprovider ${{ matrix.test }} --device=mps --dtype=float32 --xfail-known-failures | tee test.log
           { echo; echo "Tests: $(tail -n 1 test.log)"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Tests on MPS, merged with kornia main
+        if: always()
+        working-directory: kornia
+        shell: bash
+        run: |
+          set -o pipefail
+          git fetch -q https://github.com/kornia/kornia.git main
+          git checkout -q --detach ${{ matrix.head }}
+          git -c user.name=ci -c user.email=ci@example.com merge -q --no-edit FETCH_HEAD
+          python -m pytest -q -p no:cacheprovider tests/geometry/test_bbox.py tests/geometry/test_boxes.py tests/feature/test_sold2.py tests/feature/test_scale_space_detector.py --device=mps --dtype=float32 --xfail-known-failures | tee merged.log
+          { echo; echo "Merged tests: $(tail -n 1 merged.log)"; } >> "$GITHUB_STEP_SUMMARY"
