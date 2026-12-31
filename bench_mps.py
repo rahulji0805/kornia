@@ -122,7 +122,7 @@ def nms():
     cases = [("spread", n, s) for n, s in ((0, 150), (1, 150), (10, 150), (100, 150), (750, 150), (2000, 300))]
     cases += [("clustered", n, None) for n in (100, 1000, 8732, 25200, 100000)]
     cases += [("one object", n, None) for n in (32, 1000)]
-    cases += [("grouped scores", 1000, objects) for objects in (2, 10, 40)]
+    cases += [("grouped scores", 1000, objects) for objects in (2, 9, 12, 40)]
     for kind, n, size in cases:
         boxes, scores = {
             "spread": lambda: spread(n, size),

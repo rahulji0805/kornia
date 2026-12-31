@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {kind: nms, head: c160d8fb686759e4c23243cb2d14abf226dd9adf, base: 699394a, test: tests/geometry/test_bbox.py}
+          - {kind: nms, head: 0d2cbf03c0c22577aee7409e2600bd86abe66b69, base: 699394a, test: tests/geometry/test_bbox.py}
     name: ${{ matrix.kind }}
     runs-on: macos-15
     timeout-minutes: 40
