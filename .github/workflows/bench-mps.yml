@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {kind: nms, head: 0d2cbf03c0c22577aee7409e2600bd86abe66b69, base: 699394a, test: tests/geometry/test_bbox.py}
+          - {kind: nms, head: 741a33c22220299841629be9b226b97633e2d4b5, base: 699394a, test: tests/geometry/test_bbox.py}
     name: ${{ matrix.kind }}
     runs-on: macos-15
     timeout-minutes: 40
@@ -47,5 +47,5 @@ jobs:
           git fetch -q https://github.com/kornia/kornia.git main
           git checkout -q --detach ${{ matrix.head }}
           git -c user.name=ci -c user.email=ci@example.com merge -q --no-edit FETCH_HEAD
-          python -m pytest -q -p no:cacheprovider tests/geometry/test_bbox.py tests/geometry/test_boxes.py tests/feature/test_sold2.py tests/feature/test_scale_space_detector.py --device=mps --dtype=float32 --xfail-known-failures | tee merged.log
+          python -m pytest -q -p no:cacheprovider tests/geometry/test_bbox.py tests/geometry/test_boxes.py tests/feature/test_sold2.py tests/feature/test_scale_space_detector.py tests/geometry/epipolar/test_triangulation.py --device=mps --dtype=float32 --xfail-known-failures | tee merged.log
           { echo; echo "Merged tests: $(tail -n 1 merged.log)"; } >> "$GITHUB_STEP_SUMMARY"
